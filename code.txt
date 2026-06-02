@@ -1,0 +1,151 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <iomanip>
+#include <stdexcept>
+
+using namespace std;
+
+class Person {
+protected:
+    string name;
+    string phone;
+public:
+    Person(string n, string p) : name(n), phone(p) {}
+    virtual void showInfo() = 0;
+};
+
+class Client : public Person {
+public:
+    double discount;
+    Client(string n, string p, double d) : Person(n, p), discount(d) {}
+    void showInfo() override { cout << "Клієнт: " << name << " (Знижка: " << discount << "%)" << endl; }
+};
+
+class Worker : public Person {
+public:
+    string specialization;
+    Worker(string n, string p, string spec) : Person(n, p), specialization(spec) {}
+    void showInfo() override { cout << "Майстер: " << name << " [" << specialization << "]" << endl; }
+};
+
+class RepairTask {
+public:
+    string name;
+    string category; 
+    double price;
+    RepairTask(string n, string cat, double p) : name(n), category(cat), price(p) {}
+};
+
+class ServiceCatalog {
+private:
+    vector<RepairTask> availableServices; 
+public:
+    void registerNewService(string name, string category, double price) {
+        RepairTask newTask(name, category, price);
+        availableServices.push_back(newTask);
+        cout << "[КАТАЛОГ] Додано нову послугу: '" << name << "' (" << category << ") - " << price << " грн." << endl;
+    }
+
+    void printCatalog() {
+        cout << "\n--- АКТУАЛЬНИЙ ПРАЙС-ЛИСТ ПОСЛУГ ---" << endl;
+        if (availableServices.empty()) {
+            cout << "Каталог порожній." << endl;
+            return;
+        }
+        for (size_t i = 0; i < availableServices.size(); ++i) {
+            cout << " [" << i + 1 << "] " << availableServices[i].name 
+                 << " [" << availableServices[i].category << "] — " 
+                 << availableServices[i].price << " грн." << endl;
+        }
+        cout << "------------------------------------\n" << endl;
+    }
+
+    RepairTask getService(size_t index) {
+        if (index > 0 && index <= availableServices.size()) {
+            return availableServices[index - 1];
+        }
+        throw out_of_range("Помилка: Послугу з таким номером не знайдено в каталозі!");
+    }
+};
+
+class Order {
+private:
+    Client* client;
+    Worker* worker;
+    vector<pair<RepairTask, double>> tasks;
+    string status = "Очікування";
+
+public:
+    Order(Client* c, Worker* w) : client(c), worker(w) {}
+
+    void addTask(RepairTask task, double volume) {
+        if (task.category == worker->specialization) {
+            tasks.push_back({task, volume});
+            cout << "Роботу '" << task.name << "' успішно додано до замовлення." << endl;
+        } else {
+            cout << "Помилка: Майстер [" << worker->specialization << "] не може виконувати роботу з категорії '" << task.category << "'!" << endl;
+        }
+    }
+
+    double calculateTotal() {
+        double subtotal = 0;
+        for (auto& item : tasks) subtotal += item.first.price * item.second;
+        
+        if (subtotal > 10000) subtotal *= 0.95; 
+        
+        return subtotal * (1 - client->discount / 100);
+    }
+
+    void finishOrder() {
+        if (!tasks.empty()) {
+            status = "Виконано";
+            cout << "Замовлення змінено на статус: " << status << endl;
+        }
+    }
+
+    void printReceipt() {
+        cout << "\n--- ФІНАНСОВИЙ ЗВІТ ---" << endl;
+        client->showInfo();
+        worker->showInfo();
+        cout << "Роботи:" << endl;
+        for (auto& item : tasks) 
+            cout << " - " << item.first.name << ": " << item.second << " од. = " << item.first.price * item.second << " грн" << endl;
+        cout << "Загальна вартість: " << fixed << setprecision(2) << calculateTotal() << " грн" << endl;
+    }
+};
+
+int main() {
+    setlocale(LC_ALL, "Ukrainian");
+
+    ServiceCatalog catalog;
+    catalog.registerNewService("Монтаж проводки", "Електрика", 500.0);
+    catalog.registerNewService("Заміна труб", "Сантехніка", 300.0);
+    catalog.registerNewService("Встановлення люстри", "Електрика", 250.0);
+
+    catalog.printCatalog();
+
+    Client myClient("Олександр Коваленко", "099-000-11-22", 10.0);
+    Worker myWorker("Іван Майстер", "067-111-22-33", "Електрика");
+
+    Order myOrder(&myClient, &myWorker);
+    
+    try {
+        RepairTask t1 = catalog.getService(1);
+        RepairTask t3 = catalog.getService(3);
+        
+        myOrder.addTask(t1, 20); 
+        myOrder.addTask(t3, 2);  
+
+        RepairTask t2 = catalog.getService(2);
+        myOrder.addTask(t2, 5);  
+        
+    } catch (const out_of_range& e) {
+        cout << e.what() << endl;
+    }
+
+    myOrder.finishOrder();
+    myOrder.printReceipt();
+
+    return 0;
+}
